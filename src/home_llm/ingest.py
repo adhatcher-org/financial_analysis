@@ -77,9 +77,9 @@ def _ingest_local_documents(
         )
         try:
             parsed_pages = read_document(file_path)
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             skipped += 1
-            errors.append(f"{file_path}: {exc}")
+            errors.append(f"{file_path}: failed to parse document")
             _emit_progress(
                 progress_callback,
                 kind="document",
@@ -89,7 +89,7 @@ def _ingest_local_documents(
                 total=len(source_files),
                 label=file_path.name,
                 file_path=str(file_path),
-                reason=str(exc),
+                reason="failed to parse document",
             )
             continue
         if not parsed_pages:
