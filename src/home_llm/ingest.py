@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from home_llm.text_utils import chunk_text
 from home_llm.vector_store import QdrantStore, build_point_id
 
 ProgressCallback = Callable[[dict[str, Any]], None]
+
+logger = logging.getLogger(__name__)
 
 
 def ingest_documents(
@@ -77,9 +80,10 @@ def _ingest_local_documents(
         )
         try:
             parsed_pages = read_document(file_path)
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
+            logger.exception("Failed to parse document %s", file_path)
             skipped += 1
-            errors.append(f"{file_path}: {exc}")
+            errors.append(f"{file_path}: failed to parse document")
             _emit_progress(
                 progress_callback,
                 kind="document",
@@ -89,7 +93,7 @@ def _ingest_local_documents(
                 total=len(source_files),
                 label=file_path.name,
                 file_path=str(file_path),
-                reason=str(exc),
+                reason="failed to parse document",
             )
             continue
         if not parsed_pages:
