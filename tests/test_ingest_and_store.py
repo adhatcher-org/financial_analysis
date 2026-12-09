@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -157,7 +158,9 @@ def test_store_document_and_iter_source_files(
     assert no_qdrant_store.inserted_chunks == [(42, "page 1", "chunk")]
 
 
-def test_ingest_local_and_paperless_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_ingest_local_and_paperless_paths(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     fake_store = FakeStore()
     fake_qdrant = FakeQdrant()
     file_ok = tmp_path / "ok.txt"
@@ -184,14 +187,17 @@ def test_ingest_local_and_paperless_paths(monkeypatch: pytest.MonkeyPatch, tmp_p
         lambda **kwargs: stored.append(kwargs["file_path"]),
     )
 
-    processed, skipped, errors = ingest._ingest_local_documents(
-        fake_store,
-        fake_qdrant,
-        make_config(),
-    )
+    with caplog.at_level(logging.ERROR, logger="home_llm.ingest"):
+        processed, skipped, errors = ingest._ingest_local_documents(
+            fake_store,
+            fake_qdrant,
+            make_config(),
+        )
     assert (processed, skipped) == (1, 2)
+    assert any(record.exc_info and str(record.exc_info[1]) == "broken" for record in caplog.records)
     assert stored == [str(file_ok)]
-    assert any("broken" in item for item in errors)
+    assert any(item == f"{file_bad}: failed to parse document" for item in errors)
+    assert not any("broken" in item for item in errors)
     assert any("no extractable text found" in item for item in errors)
 
     class FakePaperlessClient:
